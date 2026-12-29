@@ -1,3 +1,6 @@
+Unreleased:
+  +Added support for compiling with the Delphi 13 WinArm64EC compiler. Only x64 code can be hooked there.
+
 version 2.2(Jun 9, 2020):
   +Added support for older Delphi version: Now the minimal supported Delphi version is D7.
   +Added support for FPC.

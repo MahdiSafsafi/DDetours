@@ -239,6 +239,7 @@ const
   SErrorBeginUnHook = 'BeginUnHooks must be called outside BeginHooks/EndHooks.';
   SErrorRecursiveSectionUnsupported = 'Trampoline was not marked to use recursive section.';
   SErrorTlsOutOfIndexes = 'Tls out of indexes.';
+  SErrorArm64Code = 'Native ARM64 code cannot be hooked, only x64 code.';
   { JMP Type }
   JT_NONE = 0;
   JT_REL8 = 1;
@@ -471,6 +472,20 @@ begin
 {$ELSE !SUPPORTS_MONITOR}
   TCriticalSection(LockedObject).Leave();
 {$ENDIF SUPPORTS_MONITOR}
+end;
+
+{$IFDEF ARM64EC}
+function RtlIsEcCode(CodePointer: Pointer): ByteBool; stdcall; external 'ntdll.dll';
+{$ENDIF ARM64EC}
+
+function IsArm64Code(P: Pointer): Boolean;
+begin
+  { An ARM64EC process contains both ARM64 and x64 code. InstDecode only understands the latter. }
+{$IFDEF ARM64EC}
+  Result := RtlIsEcCode(P);
+{$ELSE !ARM64EC}
+  Result := False;
+{$ENDIF ARM64EC}
 end;
 
 function EnumProcessThreads(PID: DWORD; CallBack: TEnumThreadCallBack; Param: Pointer): BOOL;
@@ -1698,6 +1713,12 @@ begin
     Exit;
   end;
 
+{$IFDEF ARM64EC}
+  { The code entry is ARM64 code and cannot be decoded. }
+  Result := IInterface(AIntf) as TObject;
+  Exit;
+{$ENDIF ARM64EC}
+
   sReg := -1;
   PObj := PByte(AIntf);
   FillChar(Inst, SizeOf(TInstruction), #00);
@@ -1785,6 +1806,11 @@ begin
   Inc(P, MethodIndex);
   P := PPointer(P)^;
   PDst := PByte(P);
+  if IsArm64Code(PDst) then
+  begin
+    Result := PDst;
+    Exit;
+  end;
   Inst.NextInst := PByte(P);
   for i := 0 to 3 do
   begin
@@ -1846,6 +1872,8 @@ var
   Inst: TInstruction;
 begin
   Result := P;
+  if IsArm64Code(P) then
+    Exit;
   FillChar(Inst, SizeOf(TInstruction), #00);
   Inst.Addr := P;
   Inst.Archi := CPUX;
@@ -1879,6 +1907,8 @@ begin
   Inst.VirtualAddr := nil;
   { Find last JMP ! }
   P := GetRoot(P);
+  if IsArm64Code(P) then
+    Exit;
   Inst.Addr := P;
   fDecodeInst(@Inst);
 
@@ -2174,6 +2204,8 @@ begin
   if not Assigned(PDscr) then
   begin
     P := GetRoot(TargetProc);
+    if IsArm64Code(P) then
+      raise InterceptException.Create(SErrorArm64Code);
     PDscr := CreateNewDescriptor();
     try
       InsertDescriptor(P, PDscr);
@@ -2750,6 +2782,8 @@ procedure InitInternalFuncs();
   begin
     Sb := 0;
     Func := GetRoot(Func);
+    if IsArm64Code(Func) then
+      raise InterceptException.Create(SErrorArm64Code);
     Result := VirtualAlloc(nil, 64, MEM_RESERVE or MEM_COMMIT, PAGE_EXECUTE_READWRITE);
     P := Result;
     mb := JmpTypeToSize[JT_RIPZ];
