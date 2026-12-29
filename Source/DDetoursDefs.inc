@@ -44,5 +44,11 @@
   {$DEFINE RENAMED_NAMESPACE}
 {$ENDIF}
 
+{$IFDEF ARM64EC}
+  { No inline assembler, and the code that can be hooked is x64 code. The compiler does not define CPUX64 here. }
+  {$DEFINE PUREPASCAL}
+  {$DEFINE CPUX64}
+{$ENDIF ARM64EC}
+
 {$ENDIF FPC}
 

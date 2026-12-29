@@ -12,6 +12,7 @@ The **DDetours** is a library allowing you to hook Delphi and Windows API functi
 
 ## Features : ##
 * Supports **x86** and **x64** architecture.
+* Compiles for **WinArm64EC** (Delphi 13). Only x64 code can be hooked there, native ARM64 code raises an exception.
 * Supports <u><b>multiple hook</b></u> for a single function.
 * Supports Delphi 7/2005-2010/XE-Rio(Delphi 10.3).
 * Supports Lazarus/FPC.

@@ -55,6 +55,28 @@ implementation
 var
   CPUIDSupported: Boolean = False;
 
+{$IFDEF PUREPASCAL}
+
+function ___IsCPUIDSupported: Boolean;
+begin
+  { ARM64 has no CPUID instruction. }
+  Result := False;
+end;
+
+procedure ___CallCPUID(const ID: NativeInt; var CPUIDStruct);
+begin
+  { Never called, see ___IsCPUIDSupported. }
+  FillChar(CPUIDStruct, SizeOf(TCPUIDStruct), #0);
+end;
+
+function ___IsAVXSupported: Boolean;
+begin
+  { In 64-bit mode $C4/$C5 are always VEX prefixes, so decoding them is safe on every CPU. }
+  Result := True;
+end;
+
+{$ELSE !PUREPASCAL}
+
 function ___IsCPUIDSupported: Boolean;
 asm
   {$IFDEF CPUX64}
@@ -212,6 +234,8 @@ asm
   {$ENDIF CPUX64}
 end;
 
+{$ENDIF PUREPASCAL}
+
 procedure CallCPUID(ID: NativeUInt; var CPUIDStruct: TCPUIDStruct);
 begin
   FillChar(CPUIDStruct, SizeOf(TCPUIDStruct), #0);
@@ -274,7 +298,16 @@ begin
     end;
     if ___IsAVXSupported then
       Include(CPUEncoding, VEX);
+  end
+{$IFDEF PUREPASCAL}
+  else
+  begin
+    { The x64 emulation supports multi bytes nop. }
+    Include(CPUInsts, iMultiNop);
+    if ___IsAVXSupported then
+      Include(CPUEncoding, VEX);
   end;
+{$ENDIF PUREPASCAL}
 end;
 
 initialization
